@@ -7,13 +7,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 // main menu for admin tools
-// outstanding: all messages and role switch not added yet (US 03.12.01, US 03.11.01)
+// outstanding: none
 
 /**
  * Main admin menu with links to every admin tool.
@@ -22,7 +23,9 @@ import androidx.compose.ui.unit.dp
  * @param onProfilesClick opens the profile browser
  * @param onCampsitesClick opens the campsite browser
  * @param onImagesClick opens the uploaded image browser
+ * @param onMessagesClick opens the owner/entrant message log
  * @param onNotificationsClick opens the notification log
+ * @param onSwitchRoleClick opens the screen for switching to the owner or entrant view
  */
 @Composable
 fun AdminDashboardScreen(
@@ -30,7 +33,9 @@ fun AdminDashboardScreen(
     onProfilesClick: () -> Unit,
     onCampsitesClick: () -> Unit,
     onImagesClick: () -> Unit,
-    onNotificationsClick: () -> Unit
+    onMessagesClick: () -> Unit,
+    onNotificationsClick: () -> Unit,
+    onSwitchRoleClick: () -> Unit
 ) {
 
     Column(
@@ -71,10 +76,25 @@ fun AdminDashboardScreen(
         }
 
         Button(
+            onClick = onMessagesClick,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("All Messages")
+        }
+
+        Button(
             onClick = onNotificationsClick,
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("All Notifications")
+        }
+
+        // use the app as a campsite owner or entrant
+        OutlinedButton(
+            onClick = onSwitchRoleClick,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Switch Role")
         }
     }
 }
