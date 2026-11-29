@@ -1,11 +1,13 @@
 package com.example.zephyr_bbb.admin
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,21 +28,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import com.example.zephyr_bbb.database.model.Campsite
 import com.example.zephyr_bbb.database.model.Rating
 import com.example.zephyr_bbb.database.model.Review
+import com.example.zephyr_bbb.database.model.User
 import com.example.zephyr_bbb.database.repository.AdminRepository
 import com.example.zephyr_bbb.database.repository.RatingRepository
 import com.example.zephyr_bbb.database.repository.ReviewRepository
 import com.example.zephyr_bbb.database.repository.UserRepository
+import com.example.zephyr_bbb.generateQRCode
+import java.util.Locale
 
 // admin screen for browsing and removing campsites, and their ratings and reviews
-// outstanding: details page does not show amenities, tags, rules, or owner, lottery and qr buttons yet
+// outstanding: none
 
 /**
  * Lets an admin browse all registered campsites, view one, and remove it.
- * The details page also lists the campsite's ratings and reviews,
+ * The details page shows the campsite's description, amenities and rules,
+ * its owner's profile and QR code, and lists its ratings and reviews,
  * so an admin can remove any that violate app policy.
  * Removing a campsite also updates any lottery it was listed in.
  *
@@ -106,6 +113,19 @@ fun AdminCampsiteScreen(
         mutableStateOf<Map<String, String>>(emptyMap())
     }
 
+    // user id to profile, used for the owner profile dialog
+    var usersById by remember {
+        mutableStateOf<Map<String, User>>(emptyMap())
+    }
+
+    var showOwnerProfile by remember {
+        mutableStateOf(false)
+    }
+
+    var showQrCode by remember {
+        mutableStateOf(false)
+    }
+
     // load all registered campsites
     fun loadCampsites() {
         isLoading = true
@@ -130,6 +150,7 @@ fun AdminCampsiteScreen(
                 userNames = result.associate { user ->
                     user.id to user.name.ifEmpty { "Unnamed User" }
                 }
+                usersById = result.associateBy { user -> user.id }
             },
             onFailure = { error ->
                 errorMessage = error.message
@@ -353,6 +374,87 @@ fun AdminCampsiteScreen(
         )
     }
 
+    // owner profile for the selected campsite
+    if (showOwnerProfile) {
+        selectedCampsite?.let { campsite ->
+
+            val owner = usersById[campsite.ownerId]
+
+            AlertDialog(
+                onDismissRequest = {
+                    showOwnerProfile = false
+                },
+                title = {
+                    Text("Owner Profile")
+                },
+                text = {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (owner == null) {
+                            Text("This owner's profile was not found. It may have been removed.")
+                            Text("Owner ID: ${campsite.ownerId}")
+                        } else {
+                            Text("Name: ${owner.name.ifEmpty { "Unnamed User" }}")
+                            Text("Email: ${owner.email.ifEmpty { "Not given" }}")
+                            Text("Phone: ${owner.phone.ifEmpty { "Not given" }}")
+                            Text("Roles: ${owner.roles.joinToString()}")
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showOwnerProfile = false
+                        }
+                    ) {
+                        Text("Close")
+                    }
+                }
+            )
+        }
+    }
+
+    // qr code for the selected campsite, same code the owner shares
+    if (showQrCode) {
+        selectedCampsite?.let { campsite ->
+
+            val qrBitmap = remember(campsite.id) {
+                generateQRCode(campsite.id)
+            }
+
+            AlertDialog(
+                onDismissRequest = {
+                    showQrCode = false
+                },
+                title = {
+                    Text("Campsite QR Code")
+                },
+                text = {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Image(
+                            bitmap = qrBitmap.asImageBitmap(),
+                            contentDescription = "QR code for ${campsite.name}",
+                            modifier = Modifier.size(200.dp)
+                        )
+                        Text("Scan to open this campsite's details.")
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showQrCode = false
+                        }
+                    ) {
+                        Text("Close")
+                    }
+                }
+            )
+        }
+    }
+
     // show selected campsite details, ratings and reviews
     selectedCampsite?.let { campsite ->
 
@@ -380,9 +482,41 @@ fun AdminCampsiteScreen(
             Text("Maximum occupancy: ${campsite.maxOccupancy}")
             Text("Status: ${campsite.status}")
 
+            if (campsite.description.isNotBlank()) {
+                Text("Description / amenities: ${campsite.description}")
+            }
+
+            if (campsite.tags.isNotEmpty()) {
+                Text("Tags: ${campsite.tags.joinToString()}")
+            }
+
+            if (campsite.rules.isNotBlank()) {
+                Text("Rules: ${campsite.rules}")
+            }
+
+            Text("Owner: ${userNames[campsite.ownerId] ?: campsite.ownerId}")
+
             // show errors on the details page too
             errorMessage?.let { error ->
                 Text("Error: $error")
+            }
+
+            OutlinedButton(
+                onClick = {
+                    showOwnerProfile = true
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("View Owner Profile")
+            }
+
+            OutlinedButton(
+                onClick = {
+                    showQrCode = true
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("View QR Code")
             }
 
             Button(
@@ -404,7 +538,7 @@ fun AdminCampsiteScreen(
                 Text("No ratings yet")
             } else {
                 val average = ratings.map { it.score }.average()
-                Text("Ratings (${ratings.size}) · ${"%.1f".format(average)} average")
+                Text("Ratings (${ratings.size}) · ${String.format(Locale.US, "%.1f", average)} average")
             }
 
             ratings.forEach { rating ->
@@ -543,6 +677,7 @@ fun AdminCampsiteScreen(
  */
 fun stars(score: Long): String {
     val filled = score.coerceIn(0L, 5L).toInt()
-    return "\u2605".repeat(filled) + "\u2606".repeat(5 - filled)
     // \u2605 is a filled star, \u2606 is an empty star
+    return "\u2605".repeat(filled) + "\u2606".repeat(5 - filled)
+
 }

@@ -56,7 +56,8 @@ import com.example.zephyr_bbb.owner.OwnerNotificationsScreen
 import com.example.zephyr_bbb.owner.OwnerEditLotteryScreen
 import com.example.zephyr_bbb.owner.OwnerLotteryDetailsScreen
 import com.example.zephyr_bbb.owner.OwnerMessagingScreen
-
+import com.example.zephyr_bbb.admin.AdminMessageLogScreen
+import com.example.zephyr_bbb.admin.AdminRoleSwitchScreen
 
 /**
  * Composable function that displays the bottom navigation bar of the app
@@ -285,7 +286,7 @@ fun CustomNavigationBar(
                 )
             }
 
-            composable("admin") {
+             composable("admin") {
                 AdminDashboardScreen(
                     onBackClick = {
                         navController.popBackStack()
@@ -299,8 +300,14 @@ fun CustomNavigationBar(
                     onImagesClick = {
                         navController.navigate("admin_images")
                     },
+                    onMessagesClick = {
+                        navController.navigate("admin_messages")
+                    },
                     onNotificationsClick = {
                         navController.navigate("admin_notifications")
+                    },
+                    onSwitchRoleClick = {
+                        navController.navigate("admin_role")
                     }
                 )
             }
@@ -336,6 +343,41 @@ fun CustomNavigationBar(
                     }
                 )
             }
+
+            composable("admin_messages") {
+                AdminMessageLogScreen(
+                    onBackClick = {
+                        navController.popBackStack()
+                    }
+                )
+            }
+
+            composable("admin_role") {
+                AdminRoleSwitchScreen(
+                    onBackClick = {
+                        navController.popBackStack()
+                    },
+                    // admin view is the dashboard we came from
+                    onAdminSelected = {
+                        navController.popBackStack()
+                    },
+                    onOwnerSelected = {
+                        navController.navigate("owner")
+                    },
+                    // entrant view is the campsite search tab
+                    onEntrantSelected = {
+                        navController.popBackStack("home", inclusive = false)
+                        navController.navigate("campsites") {
+                            popUpTo(navController.graph.startDestinationId) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                )
+            }
+
 
             composable("owner") {
                 OwnerDashboardScreen(
