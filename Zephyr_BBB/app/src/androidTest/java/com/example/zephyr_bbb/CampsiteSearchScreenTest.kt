@@ -40,9 +40,10 @@ class CampsiteSearchScreenTest {
 
     @Test
     fun searchScreenShowsSearchBarAndButtons() {
+        val viewModel = CampsiteSearchViewModel()
         composeTestRule.setContent {
             CampsiteSearchScreen(
-                viewModel = CampsiteSearchViewModel(),
+                viewModel = viewModel,
                 onFilterClick = {},
                 onCampsiteClick = {}
             )
@@ -56,9 +57,10 @@ class CampsiteSearchScreenTest {
     @Test
     fun searchScreenFilterButtonWorks() {
         var filterClicked = false
+        val viewModel = CampsiteSearchViewModel()
         composeTestRule.setContent {
             CampsiteSearchScreen(
-                viewModel = CampsiteSearchViewModel(),
+                viewModel = viewModel,
                 onFilterClick = { filterClicked = true },
                 onCampsiteClick = {}
             )
@@ -80,6 +82,34 @@ class CampsiteSearchScreenTest {
         composeTestRule.onNodeWithText("Jasper, Alberta").assertIsDisplayed()
         composeTestRule.onNodeWithText("Max 6 guests · ★ 4.6 (38 reviews)").assertIsDisplayed()
         composeTestRule.onNodeWithText("Lottery open · closes Oct 22").assertIsDisplayed()
+    }
+
+    @Test
+    fun summaryCardShowsMatchScoreAndAmenities() {
+        composeTestRule.setContent {
+            CampsiteSummaryCard(
+                campsite = pineCreek,
+                lotteryText = "No active lottery",
+                onViewDetailsClick = {},
+                matchText = "92% match",
+                amenityText = "Has 2 of 3 amenities"
+            )
+        }
+        composeTestRule.onNodeWithText("92% match").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Has 2 of 3 amenities").assertIsDisplayed()
+    }
+
+    @Test
+    fun summaryCardHidesMatchScoreWithoutFilters() {
+        composeTestRule.setContent {
+            CampsiteSummaryCard(
+                campsite = pineCreek,
+                lotteryText = "No active lottery",
+                onViewDetailsClick = {}
+            )
+        }
+        composeTestRule.onNodeWithText("match", substring = true).assertDoesNotExist()
+        composeTestRule.onNodeWithText("amenit", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -110,9 +140,10 @@ class CampsiteSearchScreenTest {
 
     @Test
     fun filterScreenShowsAllFilters() {
+        val viewModel = CampsiteSearchViewModel()
         composeTestRule.setContent {
             CampsiteFilterScreen(
-                viewModel = CampsiteSearchViewModel(),
+                viewModel = viewModel,
                 onBackClick = {},
                 onApplyClick = {}
             )
@@ -128,9 +159,10 @@ class CampsiteSearchScreenTest {
     @Test
     fun filterScreenBackWorks() {
         var backClicked = false
+        val viewModel = CampsiteSearchViewModel()
         composeTestRule.setContent {
             CampsiteFilterScreen(
-                viewModel = CampsiteSearchViewModel(),
+                viewModel = viewModel,
                 onBackClick = { backClicked = true },
                 onApplyClick = {}
             )
@@ -141,9 +173,10 @@ class CampsiteSearchScreenTest {
 
     @Test
     fun filterScreenGuestButtonsChangeTheCount() {
+        val viewModel = CampsiteSearchViewModel()
         composeTestRule.setContent {
             CampsiteFilterScreen(
-                viewModel = CampsiteSearchViewModel(),
+                viewModel = viewModel,
                 onBackClick = {},
                 onApplyClick = {}
             )
@@ -160,9 +193,10 @@ class CampsiteSearchScreenTest {
 
     @Test
     fun filterScreenClearFiltersResetsGuests() {
+        val viewModel = CampsiteSearchViewModel()
         composeTestRule.setContent {
             CampsiteFilterScreen(
-                viewModel = CampsiteSearchViewModel(),
+                viewModel = viewModel,
                 onBackClick = {},
                 onApplyClick = {}
             )
@@ -195,9 +229,10 @@ class CampsiteSearchScreenTest {
     @Test
     fun filterScreenOpensDateRangePicker() {
         var applied = false
+        val viewModel = CampsiteSearchViewModel()
         composeTestRule.setContent {
             CampsiteFilterScreen(
-                viewModel = CampsiteSearchViewModel(),
+                viewModel = viewModel,
                 onBackClick = {},
                 onApplyClick = { applied = true }
             )

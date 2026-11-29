@@ -140,7 +140,9 @@ fun CampsiteFilterScreen(
             value = amenities,
             onValueChange = { amenities = it },
             label = { Text("Amenities (comma separated)") },
-            supportingText = { Text("For example: fire pit, potable water") },
+            supportingText = {
+                Text("For example: fire pit, potable water. Campsites with more of them rank higher.")
+            },
             modifier = Modifier.fillMaxWidth()
         )
 

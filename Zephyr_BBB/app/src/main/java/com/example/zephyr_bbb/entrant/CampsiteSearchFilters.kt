@@ -5,8 +5,8 @@ import java.util.Locale
 
 // Holds the entrant's search filters, the checks done before they reach CampsiteRepository,
 // and the small helpers that turn a Campsite into the text shown on a search result.
-// Outstanding issues: amenities are comapred to the free text tags an owner typed, so
-// "fire pit" and "firepit" are different amenities
+// Amenities are scored rather than filtered, see MatchScore.kt.
+// Outstanding issues: none known.
 
 /**
  * The filters an entrant can apply when searching for campsites.
@@ -14,7 +14,8 @@ import java.util.Locale
  *
  * @property searchText free text matched against name, description and tags
  * @property location text matched against the campsite's location name
- * @property amenities comma separated amenities that every result must have as a tag
+ * @property amenities comma separated amenities the entrant would like; results are ranked by how
+ *   many they have rather than filtered
  * @property guests number of guests that must fit in the campsite
  * @property checkInDate first night of the stay, or null for no date filter
  * @property checkOutDate day the guests leave, or null for no date filter
@@ -88,18 +89,6 @@ fun Campsite.ratingSummary(): String {
     val average = averageRating() ?: return "No ratings yet"
     val reviews = if (ratingCount == 1L) "1 review" else "$ratingCount reviews"
     return "★ ${String.format(Locale.US, "%.1f", average)} ($reviews)"
-}
-
-/**
- * Whether this campsite has every amenity the entrant asked for.
- * Each comma separated amenity must be contained in at least one of the campsite's tags
- * An empty request matches every campsite.
- *
- * @param amenities comma separated amenities, for example "fire pit, potable water"
- */
-fun Campsite.matchesAmenities(amenities: String): Boolean {
-    val wanted = amenities.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-    return wanted.all { amenity -> tags.any { it.contains(amenity, ignoreCase = true) } }
 }
 
 /**
