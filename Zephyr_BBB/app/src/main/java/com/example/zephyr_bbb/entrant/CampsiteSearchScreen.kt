@@ -28,14 +28,15 @@ import androidx.compose.ui.unit.dp
 import com.example.zephyr_bbb.database.model.Campsite
 
 // Entrant search screen: search bar, filter button and the list of matching campsites
-// (01.01.01, 01.01.03 The actual filters are edited on CampsiteFilterScreen.
+// (01.01.01, 01.01.03). The actual filters are edited on CampsiteFilterScreen. Results are
+// sorted best match first and show their match score (WOW factor).
 // Outstanding issues: the search only runs when the user clicks Search, presses search on the
 // keyboard or applies filters, not while typing.
 
 /**
  * Composable function that creates the screen where entrants search for campsites
  * Shows every campsite when the screen is first opened, and the matching campsites after a search
- * Each campsite is shown as a summary card.
+ * Each campsite is shown as a summary card, with its match score when the entrant has filtered.
  *
  * @param viewModel holds the filters and results, shared with the filter screen
  * @param onFilterClick invoked when the user clicks the filters button
@@ -162,10 +163,13 @@ fun CampsiteSearchScreen(
                         viewModel.activeLotteries[campsite.id]?.registrationClosesAt?.toDate()?.time
                     )
                 }
+                val searched = viewModel.searchedFilters
                 CampsiteSummaryCard(
                     campsite = campsite,
                     lotteryText = lotteryText,
-                    onViewDetailsClick = { onCampsiteClick(campsite) }
+                    onViewDetailsClick = { onCampsiteClick(campsite) },
+                    matchText = MatchScore.score(campsite, searched)?.let { MatchScore.label(it) },
+                    amenityText = MatchScore.amenityText(campsite, searched.amenities)
                 )
             }
         }

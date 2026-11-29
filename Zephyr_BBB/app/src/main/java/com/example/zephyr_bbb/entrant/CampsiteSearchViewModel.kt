@@ -15,7 +15,8 @@ import com.example.zephyr_bbb.database.repository.LotteryRepository
 // and the active lottery of each result is a separate query (one per site).
 
 /**
- * State holder for searching campsites (01.01.01 to 01.01.04).
+ * State holder for searching campsites (01.01.01 to 01.01.04), with results ranked by match
+ * score (WOW factor).
  * One instance is shared by the search screen and the filter screen, so the filters applied on
  * one screen are the ones the other screen searches with.
  *
@@ -31,8 +32,15 @@ class CampsiteSearchViewModel(
     var filters by mutableStateOf(CampsiteSearchFilters())
         private set
 
-    /** Campsites matching [filters] from the last successful search. */
+    /** Campsites matching [filters] from the last successful search, best match first. */
     var results by mutableStateOf<List<Campsite>>(emptyList())
+        private set
+
+    /**
+     * The filters [results] were searched with. The match scores shown on the results use
+     * these, so editing the filters does not change the scores until the next search.
+     */
+    var searchedFilters by mutableStateOf(CampsiteSearchFilters())
         private set
 
     /**
@@ -91,9 +99,11 @@ class CampsiteSearchViewModel(
             checkOutDate = searched.checkOutDate,
             onSuccess = { campsites ->
                 if (thisSearch == searchNumber) {
-                    // The repository cant filter by amenity, so that is done here
-                    val matches = campsites.filter { it.matchesAmenities(searched.amenities) }
+                    // Amenities are not a hard filter: campsites missing some of them are
+                    // still shown, just ranked lower by their match score
+                    val matches = MatchScore.rank(campsites, searched)
                     results = matches
+                    searchedFilters = searched
                     activeLotteries = emptyMap()
                     isLoading = false
                     loadActiveLotteries(matches, thisSearch)
