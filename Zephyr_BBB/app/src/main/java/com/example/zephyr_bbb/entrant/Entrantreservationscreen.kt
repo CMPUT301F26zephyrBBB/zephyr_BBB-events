@@ -46,14 +46,17 @@ fun EntrantReservationsScreen(
         LaunchedEffect(Unit) {
             reservationRepository.getMyReservations(
                 onSuccess = {
-                    reservations = it.sortedBy { r -> r.checkInDate }
+                    // Cancelled reservations are hidden from the list
+                    reservations = it
+                        .filter { r -> r.status != "cancelled" }
+                        .sortedBy { r -> r.checkInDate }
                     isLoading = false
                 },
                 onFailure = { errorMessage = it.message; isLoading = false }
             )
         }
         val today = millisToIsoDate(System.currentTimeMillis())
-        val active = reservations.filter {it.status == "confirmed"  && it.checkOutDate > today }
+        val active = reservations.filter { EntrantUtils.isActive(it, today) }
         val past = reservations.filter { it !in active }
 
 
