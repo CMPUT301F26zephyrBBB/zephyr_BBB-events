@@ -176,10 +176,6 @@ fun CustomNavigationBar(
                 )
             }
 
-            composable("lotteries") {
-                LotteriesScreen()
-            }
-
             composable("reservations") {
                 EntrantReservationsScreen(
                     onNotificationsClick = {
@@ -501,7 +497,6 @@ data class NavigationBottomBarItem (
         val items = listOf(
             NavigationBottomBarItem("Home", "home", R.drawable.house),
             NavigationBottomBarItem("Campsites", "campsites", R.drawable.tent),
-            NavigationBottomBarItem("Lotteries", "lotteries", R.drawable.ticket),
             NavigationBottomBarItem("Reservations", "reservations", R.drawable.calendar),
         )
     }

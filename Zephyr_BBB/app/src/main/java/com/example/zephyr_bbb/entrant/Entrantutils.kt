@@ -1,5 +1,6 @@
 package com.example.zephyr_bbb.entrant
 
+import com.example.zephyr_bbb.database.model.Reservation
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -44,6 +45,14 @@ object EntrantUtils {
      * Up to two initials for a profile photo placeholder, from the first and last words
      * of [name]. "Aidan Lynch" -> "AL", "aidan" -> "A", and a blank name -> "".
      */
+    /** Active = confirmed and the checkout day is still ahead. US 01.06.01 */
+    fun isActive(r: Reservation, today: String): Boolean =
+        r.status == "confirmed" && r.checkOutDate > today
+
+    /** Can be rated = confirmed and the stay is over. US 01.13.01 */
+    fun canRate(r: Reservation, today: String): Boolean =
+        r.status == "confirmed" && r.checkOutDate <= today
+
     fun initials(name: String): String {
         val words = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (words.isEmpty()) return ""
