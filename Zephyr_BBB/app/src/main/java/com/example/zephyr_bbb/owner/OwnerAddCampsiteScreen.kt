@@ -38,7 +38,7 @@ import com.example.zephyr_bbb.database.repository.CampsiteRepository
 import com.example.zephyr_bbb.database.repository.ImageRepository
 import com.example.zephyr_bbb.database.repository.UserRepository
 import kotlin.contracts.contract
-
+import com.google.firebase.firestore.GeoPoint
 
 /**
  * A composable function that creates the screen that users see once they click the add button on the
@@ -72,6 +72,9 @@ fun OwnerAddCampsiteScreen(
         mutableStateOf("")
     }
     var campsiteLocation by remember {
+        mutableStateOf("")
+    }
+    var campsiteCoordinates by remember {
         mutableStateOf("")
     }
     var maxOccupancy by remember {
@@ -167,6 +170,14 @@ fun OwnerAddCampsiteScreen(
             label = {Text("Enter Campsite Location")},
             modifier = Modifier.fillMaxWidth()
         )
+        OutlinedTextField(
+            value = campsiteCoordinates,
+            onValueChange = { campsiteCoordinates = it },
+            label = { Text("Enter Map Coordinates") },
+            placeholder = { Text("51.1784, -115.5708") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
         // A input field for the user to enter the description
         OutlinedTextField(
             value = campsiteDescription,
@@ -245,6 +256,16 @@ fun OwnerAddCampsiteScreen(
         // Create button that is used once everything is inputted
         Button(
             onClick = {
+                val parts = campsiteCoordinates.split(",")
+                val latitude = parts.getOrNull(0)?.trim()?.toDoubleOrNull()
+                val longitude = parts.getOrNull(1)?.trim()?.toDoubleOrNull()
+                if (parts.size != 2 ||
+                    latitude == null || latitude !in -90.0..90.0 ||
+                    longitude == null || longitude !in -180.0..180.0
+                ) {
+                    errorMessage = "Enter valid latitude and longitude."
+                    return@Button
+                }
                 val campsiteInfo = Campsite(
                     name = campsiteName,
                     locationName = campsiteLocation,
@@ -260,7 +281,7 @@ fun OwnerAddCampsiteScreen(
                         .split(",")
                         .map{it.trim()}
                         .filter{it.isNotEmpty()},
-                    coordinates = null,
+                    coordinates = GeoPoint(latitude, longitude),
                     id = "",
                     ownerId = campsiteOwnerId,
                     ratingSum = 0L,

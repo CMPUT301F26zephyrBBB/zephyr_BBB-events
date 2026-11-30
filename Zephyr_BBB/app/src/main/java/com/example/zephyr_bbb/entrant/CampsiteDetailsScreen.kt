@@ -37,6 +37,9 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.zephyr_bbb.database.model.Campsite
 import com.example.zephyr_bbb.database.model.Lottery
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
 
 // Entrant campsite details screen (01.01.05) with the open lotteries of the campsite and the
 // buttons to join each one and leave its waiting list (01.01.06, 01.02.01, 01.02.02).
@@ -118,7 +121,7 @@ fun CampsiteDetailsContent(
     // The lottery the user is being asked to confirm joining or leaving, if any
     var joinTarget by remember { mutableStateOf<Lottery?>(null) }
     var leaveTarget by remember { mutableStateOf<Lottery?>(null) }
-
+    val context = LocalContext.current
     joinTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { joinTarget = null },
@@ -241,6 +244,18 @@ fun CampsiteDetailsContent(
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                campsite.coordinates?.let { coordinates ->
+                    OutlinedButton(
+                        onClick = {
+                            val uri ="https://www.google.com/maps/search/?api=1&query=${coordinates.latitude},${coordinates.longitude}".toUri()
+                            val intent = Intent(Intent.ACTION_VIEW, uri)
+                            context.startActivity(intent)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("View on Map")
+                    }
+                }
                 Text(
                     text = "Max ${campsite.maxOccupancy} guests · ${campsite.ratingSummary()}",
                     style = MaterialTheme.typography.bodyLarge
