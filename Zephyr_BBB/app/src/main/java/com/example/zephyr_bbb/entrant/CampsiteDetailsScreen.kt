@@ -37,9 +37,12 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.zephyr_bbb.database.model.Campsite
 import com.example.zephyr_bbb.database.model.Lottery
-import android.content.Intent
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.net.toUri
+import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.Marker
+import com.google.maps.android.compose.rememberCameraPositionState
+import com.google.maps.android.compose.rememberUpdatedMarkerState
 
 // Entrant campsite details screen (01.01.05) with the open lotteries of the campsite and the
 // buttons to join each one and leave its waiting list (01.01.06, 01.02.01, 01.02.02).
@@ -121,7 +124,6 @@ fun CampsiteDetailsContent(
     // The lottery the user is being asked to confirm joining or leaving, if any
     var joinTarget by remember { mutableStateOf<Lottery?>(null) }
     var leaveTarget by remember { mutableStateOf<Lottery?>(null) }
-    val context = LocalContext.current
     joinTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { joinTarget = null },
@@ -245,15 +247,28 @@ fun CampsiteDetailsContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 campsite.coordinates?.let { coordinates ->
-                    OutlinedButton(
-                        onClick = {
-                            val uri ="https://www.google.com/maps/search/?api=1&query=${coordinates.latitude},${coordinates.longitude}".toUri()
-                            val intent = Intent(Intent.ACTION_VIEW, uri)
-                            context.startActivity(intent)
-                        },
-                        modifier = Modifier.fillMaxWidth()
+                    val campsitePosition = LatLng(
+                        coordinates.latitude,
+                        coordinates.longitude
+                    )
+                    val cameraPositionState = rememberCameraPositionState {
+                        position = CameraPosition.fromLatLngZoom(
+                            campsitePosition, 12f
+                        )
+                    }
+                    GoogleMap(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(250.dp),
+                        cameraPositionState = cameraPositionState
                     ) {
-                        Text("View on Map")
+                        Marker(
+                            state = rememberUpdatedMarkerState(
+                                position = campsitePosition
+                            ),
+                            title = campsite.name,
+                            snippet = campsite.locationName
+                        )
                     }
                 }
                 Text(
