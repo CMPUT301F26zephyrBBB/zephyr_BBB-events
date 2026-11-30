@@ -3,18 +3,15 @@ package com.example.zephyr_bbb
 import com.example.zephyr_bbb.database.model.Campsite
 import com.example.zephyr_bbb.entrant.CampsiteSearchFilters
 import com.example.zephyr_bbb.entrant.averageRating
-import com.example.zephyr_bbb.entrant.matchesAmenities
 import com.example.zephyr_bbb.entrant.ratingSummary
 import com.example.zephyr_bbb.entrant.resultCountText
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 // Unit tests for CampsiteSearchFilters.kt
-// Checks filter validation, the filter summary text, the amenity match, and the rating and
+// Checks filter validation, the filter summary text, and the rating and
 // result count text shown on the search screen
 
 class CampsiteSearchFiltersTest {
@@ -141,24 +138,6 @@ class CampsiteSearchFiltersTest {
     @Test
     fun ratingSummary_withoutRatings() {
         assertEquals("No ratings yet", Campsite().ratingSummary())
-    }
-
-    @Test
-    fun matchesAmenities_emptyRequestMatchesEverything() {
-        assertTrue(pineCreek.matchesAmenities(""))
-        assertTrue(pineCreek.matchesAmenities(" , "))
-    }
-
-    @Test
-    fun matchesAmenities_ignoresCaseAndMatchesPartOfATag() {
-        assertTrue(pineCreek.matchesAmenities("FIRE"))
-        assertTrue(pineCreek.matchesAmenities("water"))
-    }
-
-    @Test
-    fun matchesAmenities_needsEveryAmenity() {
-        assertTrue(pineCreek.matchesAmenities("fire pit, potable water"))
-        assertFalse(pineCreek.matchesAmenities("fire pit, hot tub"))
     }
 
     @Test

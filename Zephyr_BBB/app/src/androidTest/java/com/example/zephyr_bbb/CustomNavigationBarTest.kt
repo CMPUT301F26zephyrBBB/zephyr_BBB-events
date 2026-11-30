@@ -32,7 +32,8 @@ class CustomNavigationBarTest {
         }
         composeTestRule.onNodeWithText("Home").assertIsDisplayed()
         composeTestRule.onNodeWithText("Campsites").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Lotteries").assertIsDisplayed()
+        // The Lotteries tab was removed because it had no screen behind it
+        composeTestRule.onNodeWithText("Lotteries").assertDoesNotExist()
         composeTestRule.onNodeWithText("Reservations").assertIsDisplayed()
     }
 
@@ -49,8 +50,6 @@ class CustomNavigationBarTest {
         }
         composeTestRule.onNodeWithText("Campsites").performClick()
         assertEquals("campsites", clickedItemRoute)
-        composeTestRule.onNodeWithText("Lotteries").performClick()
-        assertEquals("lotteries", clickedItemRoute)
         composeTestRule.onNodeWithText("Reservations").performClick()
         assertEquals("reservations", clickedItemRoute)
         composeTestRule.onNodeWithText("Home").performClick()

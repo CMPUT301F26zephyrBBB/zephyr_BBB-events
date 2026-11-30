@@ -8,6 +8,7 @@ package com.example.zephyr_bbb
 // GitHub URL: https://github.com/android/snippets/blob/main/compose/snippets/src/main/java/com/example/compose/snippets/components/Navigation.kt
 
 
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -37,6 +38,7 @@ import com.example.zephyr_bbb.entrant.CampsiteFilterScreen
 import com.example.zephyr_bbb.entrant.CampsiteSearchViewModel
 import com.example.zephyr_bbb.entrant.AppPolicyScreen
 import com.example.zephyr_bbb.entrant.QrScanScreen
+import com.example.zephyr_bbb.entrant.EntrantMessagingScreen
 import com.example.zephyr_bbb.entrant.EntrantReservationsScreen
 import com.example.zephyr_bbb.entrant.NotificationsScreen
 import com.example.zephyr_bbb.entrant.ProfileScreen
@@ -54,7 +56,8 @@ import com.example.zephyr_bbb.owner.OwnerNotificationsScreen
 import com.example.zephyr_bbb.owner.OwnerEditLotteryScreen
 import com.example.zephyr_bbb.owner.OwnerLotteryDetailsScreen
 import com.example.zephyr_bbb.owner.OwnerMessagingScreen
-
+import com.example.zephyr_bbb.admin.AdminMessageLogScreen
+import com.example.zephyr_bbb.admin.AdminRoleSwitchScreen
 
 /**
  * Composable function that displays the bottom navigation bar of the app
@@ -174,10 +177,6 @@ fun CustomNavigationBar(
                 )
             }
 
-            composable("lotteries") {
-                LotteriesScreen()
-            }
-
             composable("reservations") {
                 EntrantReservationsScreen(
                     onNotificationsClick = {
@@ -198,6 +197,13 @@ fun CustomNavigationBar(
                     },
                     onPolicyClick = {
                         navController.navigate("app_policy")
+                    },
+                    onProfileDeleted = {
+                        // Go home and clear the back stack so Back can't reopen the deleted profile
+                        navController.navigate("home") {
+                            popUpTo(navController.graph.id) { inclusive = true }
+                            launchSingleTop = true
+                        }
                     }
                 )
             }
@@ -259,11 +265,28 @@ fun CustomNavigationBar(
                     reservationId = reservationId,
                     onDoneClick = {
                         navController.popBackStack()
+                    },
+                    onMessageOwnerClick = {
+                        navController.navigate("entrant_messaging/$it")
                     }
                 )
             }
 
-            composable("admin") {
+            // Entrant's chat with the campsite owner about a reservation (US 01.14.01)
+            composable("entrant_messaging/{reservationId}") { backStackEntry ->
+                val reservationId = backStackEntry.arguments?.getString("reservationId") ?: ""
+                EntrantMessagingScreen(
+                    reservationId = reservationId,
+                    onBackClick = {
+                        navController.popBackStack()
+                    },
+                    // The Scaffold's padding is already applied, so the keyboard
+                    // padding inside the screen shouldn't add it again
+                    modifier = Modifier.consumeWindowInsets(contentPadding)
+                )
+            }
+
+             composable("admin") {
                 AdminDashboardScreen(
                     onBackClick = {
                         navController.popBackStack()
@@ -277,8 +300,14 @@ fun CustomNavigationBar(
                     onImagesClick = {
                         navController.navigate("admin_images")
                     },
+                    onMessagesClick = {
+                        navController.navigate("admin_messages")
+                    },
                     onNotificationsClick = {
                         navController.navigate("admin_notifications")
+                    },
+                    onSwitchRoleClick = {
+                        navController.navigate("admin_role")
                     }
                 )
             }
@@ -314,6 +343,41 @@ fun CustomNavigationBar(
                     }
                 )
             }
+
+            composable("admin_messages") {
+                AdminMessageLogScreen(
+                    onBackClick = {
+                        navController.popBackStack()
+                    }
+                )
+            }
+
+            composable("admin_role") {
+                AdminRoleSwitchScreen(
+                    onBackClick = {
+                        navController.popBackStack()
+                    },
+                    // admin view is the dashboard we came from
+                    onAdminSelected = {
+                        navController.popBackStack()
+                    },
+                    onOwnerSelected = {
+                        navController.navigate("owner")
+                    },
+                    // entrant view is the campsite search tab
+                    onEntrantSelected = {
+                        navController.popBackStack("home", inclusive = false)
+                        navController.navigate("campsites") {
+                            popUpTo(navController.graph.startDestinationId) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                )
+            }
+
 
             composable("owner") {
                 OwnerDashboardScreen(
@@ -475,7 +539,6 @@ data class NavigationBottomBarItem (
         val items = listOf(
             NavigationBottomBarItem("Home", "home", R.drawable.house),
             NavigationBottomBarItem("Campsites", "campsites", R.drawable.tent),
-            NavigationBottomBarItem("Lotteries", "lotteries", R.drawable.ticket),
             NavigationBottomBarItem("Reservations", "reservations", R.drawable.calendar),
         )
     }

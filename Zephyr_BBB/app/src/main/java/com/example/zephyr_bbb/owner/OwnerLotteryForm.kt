@@ -52,6 +52,7 @@ import com.google.firebase.Timestamp
  *  The owner can set the registration period.
  *  The owner can pick one or more campsites.
  *  The owner can set the number of winners.
+ *  The owner can let other owners add their campsites to the lottery for the same period.
  *  It is also used by OwnerEditLotteryScreen, which fills it with an existing lottery.
  *
  *  @param heading The text shown beside the back button
@@ -139,6 +140,26 @@ fun LotteryForm(
                 )
                 Text(campsiteLabel(campsite))
             }
+        }
+
+        // Lets other owners add their campsites to this lottery period
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(
+                    value = fields.sharedWithOwners,
+                    role = Role.Checkbox,
+                    onValueChange = { isChecked ->
+                        onFieldsChange(fields.copy(sharedWithOwners = isChecked))
+                    }
+                )
+        ) {
+            Checkbox(
+                checked = fields.sharedWithOwners,
+                onCheckedChange = null
+            )
+            Text("Let other owners add their campsites")
         }
 
         DateFieldRow(
@@ -328,7 +349,8 @@ val LotteryFormFieldsSaver: Saver<LotteryFormFields, Any> = listSaver(
     save = { f ->
         listOf(
             f.title, ArrayList(f.campsiteIds), f.registrationStart, f.registrationEnd,
-            f.bookingStart, f.bookingEnd, f.stayStart, f.stayEnd, f.winnerCount, f.waitlistCapacity
+            f.bookingStart, f.bookingEnd, f.stayStart, f.stayEnd, f.winnerCount, f.waitlistCapacity,
+            f.sharedWithOwners
         )
     },
     restore = { v ->
@@ -343,7 +365,8 @@ val LotteryFormFieldsSaver: Saver<LotteryFormFields, Any> = listSaver(
             stayStart = v[6] as String,
             stayEnd = v[7] as String,
             winnerCount = v[8] as String,
-            waitlistCapacity = v[9] as String
+            waitlistCapacity = v[9] as String,
+            sharedWithOwners = v[10] as Boolean
         )
     }
 )
@@ -377,7 +400,8 @@ fun LotteryFormFields.toLottery(id: String = ""): Lottery {
         bookingOpensAt = parseLotteryDate(bookingStart)?.let { Timestamp(it) },
         bookingClosesAt = parseLotteryEndDate(bookingEnd)?.let { Timestamp(it) },
         winnerCount = winnerCount.toLongOrNull() ?: 1L,
-        waitlistCapacity = waitlistCapacityOrNull()
+        waitlistCapacity = waitlistCapacityOrNull(),
+        sharedWithOwners = sharedWithOwners
     )
 }
 
@@ -395,6 +419,7 @@ fun Lottery.toFormFields(): LotteryFormFields {
         stayStart = stayStartDate,
         stayEnd = stayEndDate,
         winnerCount = winnerCount.toString(),
-        waitlistCapacity = waitlistCapacity?.toString() ?: ""
+        waitlistCapacity = waitlistCapacity?.toString() ?: "",
+        sharedWithOwners = sharedWithOwners
     )
 }

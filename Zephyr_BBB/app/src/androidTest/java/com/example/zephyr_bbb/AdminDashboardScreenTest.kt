@@ -33,7 +33,9 @@ class AdminDashboardScreenTest {
                 onProfilesClick = { lastClicked = "profiles" },
                 onCampsitesClick = { lastClicked = "campsites" },
                 onImagesClick = { lastClicked = "images" },
-                onNotificationsClick = { lastClicked = "notifications" }
+                onMessagesClick = { lastClicked = "messages" },
+                onNotificationsClick = { lastClicked = "notifications" },
+                onSwitchRoleClick = { lastClicked = "switch_role" }
             )
         }
     }
@@ -45,7 +47,9 @@ class AdminDashboardScreenTest {
         composeTestRule.onNodeWithText("All Profiles").assertIsDisplayed()
         composeTestRule.onNodeWithText("All Campsites").assertIsDisplayed()
         composeTestRule.onNodeWithText("All Uploaded Images").assertIsDisplayed()
+        composeTestRule.onNodeWithText("All Messages").assertIsDisplayed()
         composeTestRule.onNodeWithText("All Notifications").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Switch Role").assertIsDisplayed()
     }
 
     // profiles button opens the profile browser
@@ -69,11 +73,25 @@ class AdminDashboardScreenTest {
         assertEquals("images", lastClicked)
     }
 
+    // messages button opens the message log
+    @Test
+    fun messagesButtonOpensMessageLog() {
+        composeTestRule.onNodeWithText("All Messages").performClick()
+        assertEquals("messages", lastClicked)
+    }
+
     // notifications button opens the notification log
     @Test
     fun notificationsButtonOpensNotificationLog() {
         composeTestRule.onNodeWithText("All Notifications").performClick()
         assertEquals("notifications", lastClicked)
+    }
+
+    // switch role button opens the role switch screen
+    @Test
+    fun switchRoleButtonOpensRoleSwitch() {
+        composeTestRule.onNodeWithText("Switch Role").performClick()
+        assertEquals("switch_role", lastClicked)
     }
 
     // back button leaves the dashboard

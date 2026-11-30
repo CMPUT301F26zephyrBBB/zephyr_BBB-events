@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,10 +26,11 @@ import com.example.zephyr_bbb.database.repository.AdminRepository
 import com.example.zephyr_bbb.database.repository.UserRepository
 
 // admin screen for reviewing notification logs
-// outstanding: no search or filters on the log yet
+// outstanding: none
 
 /**
  * Lets an admin review every notification sent in the app, newest first.
+ * The search box filters by title, message, type, status, sender or recipient.
  *
  * @param onBackClick called when the admin presses back
  */
@@ -54,6 +56,16 @@ fun AdminNotificationLogScreen(
         mutableStateOf<String?>(null)
     }
 
+    // text typed in the search box
+    var searchText by remember {
+        mutableStateOf("")
+    }
+
+    // user id to name, so the log shows who sent and received each notification
+    var userNames by remember {
+        mutableStateOf<Map<String, String>>(emptyMap())
+    }
+
     // load all notification logs
     fun loadNotifications() {
         isLoading = true
@@ -71,16 +83,49 @@ fun AdminNotificationLogScreen(
         )
     }
 
+    // load names for all active profiles
+    fun loadUserNames() {
+        adminRepository.getUsers(
+            onSuccess = { result ->
+                userNames = result.associate { user ->
+                    user.id to user.name.ifEmpty { "Unnamed User" }
+                }
+            },
+            onFailure = { error ->
+                errorMessage = error.message
+            }
+        )
+    }
+
+    // name to show for a user id, falls back to the id
+    fun nameOf(userId: String): String {
+        return userNames[userId] ?: userId
+    }
+
     // sign in first, then load admin data
     LaunchedEffect(Unit) {
         UserRepository().getOrCreateCurrentUser(
             onSuccess = {
                 loadNotifications()
+                loadUserNames()
             },
             onFailure = { error ->
                 errorMessage = error.message
                 isLoading = false
             }
+        )
+    }
+
+    // notifications that match the search box
+    val shownNotifications = notifications.filter { notification ->
+        matchesSearch(
+            searchText,
+            notification.title,
+            notification.body,
+            notification.type,
+            notification.deliveryStatus,
+            nameOf(notification.senderId),
+            nameOf(notification.recipientId)
         )
     }
 
@@ -102,6 +147,16 @@ fun AdminNotificationLogScreen(
             modifier = Modifier.padding(vertical = 12.dp)
         )
 
+        OutlinedTextField(
+            value = searchText,
+            onValueChange = { searchText = it },
+            label = {
+                Text("Search notifications")
+            },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+
         errorMessage?.let { error ->
             Text(
                 text = "Error: $error",
@@ -115,11 +170,18 @@ fun AdminNotificationLogScreen(
             )
         }
 
+        if (!isLoading) {
+            Text(
+                text = "${shownNotifications.size} notifications · Newest first",
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+        }
+
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
 
-            items(notifications) { notification ->
+            items(shownNotifications) { notification ->
 
                 Card(
                     modifier = Modifier.fillMaxWidth()
@@ -137,12 +199,14 @@ fun AdminNotificationLogScreen(
                         Text("Type: ${notification.type}")
 
                         Text(
-                            "From: ${notification.senderId}"
+                            "From: ${nameOf(notification.senderId)}"
                         )
 
                         Text(
-                            "Recipient: ${notification.recipientId}"
+                            "Recipient: ${nameOf(notification.recipientId)}"
                         )
+
+                        Text(formatMessageTime(notification.createdAt))
 
                         Text(
                             "Status: ${notification.deliveryStatus}"
@@ -151,5 +215,25 @@ fun AdminNotificationLogScreen(
                 }
             }
         }
+    }
+}
+
+/**
+ * Checks whether any of the given fields contain the search text,
+ * ignoring upper and lower case. Blank search text matches everything.
+ *
+ * @param searchText what the admin typed in the search box
+ * @param fields the text to search in
+ * @return true if the item should be shown
+ */
+fun matchesSearch(searchText: String, vararg fields: String): Boolean {
+    val query = searchText.trim()
+
+    if (query.isEmpty()) {
+        return true
+    }
+
+    return fields.any { field ->
+        field.contains(query, ignoreCase = true)
     }
 }

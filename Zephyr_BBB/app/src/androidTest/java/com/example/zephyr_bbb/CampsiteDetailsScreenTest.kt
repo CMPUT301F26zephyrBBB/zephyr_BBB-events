@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -22,7 +23,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 // Tests for CampsiteDetailsScreen.kt
-// Checks the campsite information and the lottery cards show up (one per open lottery), the join and leave dialogs ask
+// Checks the campsite photo (only when it has one), the campsite information and the lottery cards show up (one per open lottery), the join and leave dialogs ask
 // for confirmation, and the loading, error and not found states.
 // Uses CampsiteDetailsContent with fake data, so these tests dont use Firestore
 
@@ -70,6 +71,7 @@ class CampsiteDetailsScreenTest {
 
     private fun show(
         campsite: Campsite? = pineCreek,
+        imageUrl: String? = null,
         lotteries: List<Lottery> = listOf(fallDraw),
         joinAction: JoinAction = JoinAction.JOIN,
         joinActionFor: (Lottery) -> JoinAction = { joinAction },
@@ -86,6 +88,7 @@ class CampsiteDetailsScreenTest {
         composeTestRule.setContent {
             CampsiteDetailsContent(
                 campsite = campsite,
+                imageUrl = imageUrl,
                 lotteries = lotteries,
                 joinActionFor = joinActionFor,
                 isLoading = isLoading,
@@ -99,6 +102,19 @@ class CampsiteDetailsScreenTest {
                 onLeaveConfirmed = onLeaveConfirmed
             )
         }
+    }
+
+    @Test
+    fun showsCampsitePhotoWhenItHasOne() {
+        show(imageUrl = "https://example.com/pine-creek.jpg")
+        composeTestRule.onNodeWithContentDescription("Photo of Pine Creek A12").assertIsDisplayed()
+    }
+
+    @Test
+    fun showsNoPhotoWhenCampsiteHasNone() {
+        show(imageUrl = null)
+        composeTestRule.onNodeWithContentDescription("Photo of Pine Creek A12").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Pine Creek A12").assertIsDisplayed()
     }
 
     @Test

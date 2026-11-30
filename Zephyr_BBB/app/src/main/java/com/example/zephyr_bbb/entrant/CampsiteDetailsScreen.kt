@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -29,12 +31,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.example.zephyr_bbb.database.model.Campsite
 import com.example.zephyr_bbb.database.model.Lottery
 
 // Entrant campsite details screen (01.01.05) with the open lotteries of the campsite and the
-// buttons to join each one and leave its waiting list (01.01.06, 01.02.01, 01.02.02)
+// buttons to join each one and leave its waiting list (01.01.06, 01.02.01, 01.02.02).
+// Shows the campsite's photo at the top when the owner has uploaded one
 // Outstanding issues: a campsite with no open lottery has no waiting list to join, because the
 // database only has waiting lists that belong to a lottery.
 // This meets the user story criteria without implementing the waitlist to get into a full lottery
@@ -60,6 +66,7 @@ fun CampsiteDetailsScreen(
 
     CampsiteDetailsContent(
         campsite = viewModel.campsite,
+        imageUrl = viewModel.imageUrl,
         lotteries = viewModel.lotteries,
         joinActionFor = { viewModel.joinActionFor(it) },
         isLoading = viewModel.isLoading,
@@ -78,6 +85,7 @@ fun CampsiteDetailsScreen(
  * Composable function that displays the details of a campsite and its open lotteries
  *
  * @param campsite the campsite to show, or null while it is loading or if it was not found
+ * @param imageUrl download URL of the campsite's photo, or null to show no photo
  * @param lotteries the open lotteries of the campsite, empty if it has none
  * @param joinActionFor gives the button to show for each lottery
  * @param isLoading true while the campsite is loading
@@ -94,6 +102,7 @@ fun CampsiteDetailsScreen(
 @Composable
 fun CampsiteDetailsContent(
     campsite: Campsite?,
+    imageUrl: String?,
     lotteries: List<Lottery>,
     joinActionFor: (Lottery) -> JoinAction,
     isLoading: Boolean,
@@ -215,6 +224,17 @@ fun CampsiteDetailsContent(
             }
 
             else -> {
+                if (imageUrl != null) {
+                    AsyncImage(
+                        model = imageUrl,
+                        contentDescription = "Photo of ${campsite.name}",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(200.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                    )
+                }
                 Text(text = campsite.name, style = MaterialTheme.typography.headlineMedium)
                 Text(
                     text = campsite.locationName,
