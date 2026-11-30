@@ -8,12 +8,14 @@ import com.example.zephyr_bbb.database.model.Campsite
 import com.example.zephyr_bbb.database.model.Lottery
 import com.example.zephyr_bbb.database.model.LotteryEntry
 import com.example.zephyr_bbb.database.repository.CampsiteRepository
+import com.example.zephyr_bbb.database.repository.ImageRepository
 import com.example.zephyr_bbb.database.repository.LotteryRepository
 
 // Holds the state of the campsite details screen so the screen only displays it and forwards
 // events (keeps UI separate from logic).
 // Outstanding issues: after a join or leave the lotteries are reloaded, so the entrant count on
-// screen is only as fresh as that reload
+// screen is only as fresh as that reload. The campsite photo is optional, so if it cannot be
+// loaded the screen just shows no photo
 
 /**
  * State holder for one campsite's details and its open lotteries
@@ -23,14 +25,20 @@ import com.example.zephyr_bbb.database.repository.LotteryRepository
  * @param campsiteRepository where the campsite is read
  * @param lotteryRepository where the open lotteries, the entrant's entries, and joining and leaving
  * are handled
+ * @param imageRepository where the download URL of the campsite's photo is looked up
  */
 class CampsiteDetailsViewModel(
     private val campsiteRepository: CampsiteRepository = CampsiteRepository(),
-    private val lotteryRepository: LotteryRepository = LotteryRepository()
+    private val lotteryRepository: LotteryRepository = LotteryRepository(),
+    private val imageRepository: ImageRepository = ImageRepository()
 ) : ViewModel() {
 
     /** The campsite being shown, or null while loading or if it could not be found. */
     var campsite by mutableStateOf<Campsite?>(null)
+        private set
+
+    /** Download URL of the campsite's photo, or null if it has none or it has not loaded yet. */
+    var imageUrl by mutableStateOf<String?>(null)
         private set
 
     /** The open lotteries of the campsite, the one closing registration first at the top. */
@@ -84,6 +92,8 @@ class CampsiteDetailsViewModel(
         notFound = false
         loadError = null
         actionError = null
+        // Only cleared when a different campsite is opened, so a reload does not flash the photo
+        if (id != campsite?.id) imageUrl = null
 
         campsiteRepository.getCampsite(
             campsiteId = id,
@@ -94,6 +104,7 @@ class CampsiteDetailsViewModel(
                         notFound = true
                         isLoading = false
                     } else {
+                        loadImage(found.promoImageId, thisLoad)
                         loadLotteries(id, thisLoad)
                     }
                 }
@@ -104,6 +115,20 @@ class CampsiteDetailsViewModel(
                     isLoading = false
                 }
             }
+        )
+    }
+
+    // The photo loads alongside the lotteries and does not hold up the loading state, because the
+    // details are still useful without it. Coil downloads the image itself from the URL
+    private fun loadImage(imageId: String?, forLoad: Int) {
+        if (imageId.isNullOrBlank()) {
+            imageUrl = null
+            return
+        }
+        imageRepository.getImageUrl(
+            imageId = imageId,
+            onSuccess = { url -> if (forLoad == loadNumber) imageUrl = url },
+            onFailure = { if (forLoad == loadNumber) imageUrl = null }
         )
     }
 
