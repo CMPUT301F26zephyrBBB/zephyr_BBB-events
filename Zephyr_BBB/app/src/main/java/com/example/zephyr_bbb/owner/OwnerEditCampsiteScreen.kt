@@ -35,8 +35,10 @@ import com.example.zephyr_bbb.R
 import com.example.zephyr_bbb.database.model.Campsite
 import com.example.zephyr_bbb.database.repository.CampsiteRepository
 import com.example.zephyr_bbb.database.repository.ImageRepository
-
-
+import com.google.firebase.firestore.GeoPoint
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 /**
  * A composable function that creates a screen for users with owner permissions to use to edit their
  * existing campsite objects
@@ -51,6 +53,9 @@ fun OwnerEditCampsiteScreen(
     campsiteEditId: String,
     onBackClick: () -> Unit
 ){
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var isSaving by remember { mutableStateOf(false) }
     val campsiteRepository = remember{
         CampsiteRepository()
     }
@@ -61,6 +66,9 @@ fun OwnerEditCampsiteScreen(
         mutableStateOf("")
     }
     var editLocation by remember{
+        mutableStateOf("")
+    }
+    var editCoordinates by remember {
         mutableStateOf("")
     }
     var editDescription by remember{
@@ -109,6 +117,7 @@ fun OwnerEditCampsiteScreen(
                 if (campsite != null){
                     editName = campsite.name
                     editLocation = campsite.locationName
+                    editCoordinates = campsite.coordinates?.let { "${it.latitude}, ${it.longitude}" } ?: ""
                     editDescription = campsite.description
                     editOccupancy = campsite.maxOccupancy.toString()
                     editPrice = campsite.pricePerNightCents.toString()
@@ -170,9 +179,18 @@ fun OwnerEditCampsiteScreen(
         // A input field for editing the location
         OutlinedTextField(
             value = editLocation,
-            onValueChange = {editLocation = it},
+            onValueChange = {editLocation = it
+                editCoordinates = ""},
             label = {Text("Campsite Location")},
             modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = editCoordinates,
+            onValueChange = { editCoordinates = it },
+            label = { Text("Map Coordinates (Optional)") },
+            placeholder = { Text("51.1784, -115.5708") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
         )
         // A input field for editing the description
         OutlinedTextField(
@@ -253,14 +271,46 @@ fun OwnerEditCampsiteScreen(
             label = {Text("Enter Tags (comma-separated, Ex wifi, tent)")},
             modifier = Modifier.fillMaxWidth()
         )
+        errorMessage?.let {
+            Text(
+                text = it,
+                color = androidx.compose.material3.MaterialTheme.colorScheme.error
+            )
+        }
         // Button to save the changes
         Button(
+            enabled = !isSaving,
             onClick = {
+                coroutineScope.launch {
+                    isSaving = true
+                    errorMessage = null
+                    val coordinates = if (editCoordinates.isNotBlank()) {
+                        val parts = editCoordinates.split(",")
+                        val latitude = parts.getOrNull(0)?.trim()?.toDoubleOrNull()
+                        val longitude = parts.getOrNull(1)?.trim()?.toDoubleOrNull()
+                        if (parts.size != 2 ||
+                            latitude == null || latitude !in -90.0..90.0 ||
+                            longitude == null || longitude !in -180.0..180.0
+                        ) {
+                            errorMessage = "Enter valid latitude and longitude."
+                            isSaving = false
+                            return@launch
+                        }
+                        GeoPoint(latitude, longitude)
+                    } else {
+                        geocodeLocation(context, editLocation)
+                    }
+                    if (coordinates == null) {
+                        errorMessage = "Location not found. Enter coordinates manually."
+                        isSaving = false
+                        return@launch
+                    }
                 // Makes a new campsite data object
                 val campsiteUpdated = Campsite(
                     id = campsiteEditId,
                     name = editName,
                     locationName = editLocation,
+                    coordinates = coordinates,
                     description = editDescription,
                     maxOccupancy = editOccupancy.toLongOrNull() ?: 1L,
                     pricePerNightCents = editPrice.toLongOrNull() ?: 0L,
@@ -282,23 +332,27 @@ fun OwnerEditCampsiteScreen(
                                 targetId = campsiteEditId,
                                 targetType = "campsite",
                                 onSuccess = {imageId ->
+                                    isSaving = false
                                     onBackClick()
                                 },
                                 onFailure = {
+                                    isSaving = false
                                     errorMessage = "Campsite Updated, Image Failed To Upload"
                                 }
                             )
                         } else {
+                            isSaving = false
                             onBackClick()
                         }
                     },
                     onFailure = {error->
+                        isSaving = false
                         errorMessage = error.message
                     }
                 )
-            }
+            }}
         ){
-            Text("Save Changes")
+            Text(if (isSaving) "Saving Changes..." else "Save Changes")
         }
     }
 }

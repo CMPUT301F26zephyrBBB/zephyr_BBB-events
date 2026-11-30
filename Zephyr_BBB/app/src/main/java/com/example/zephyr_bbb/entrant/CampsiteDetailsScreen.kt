@@ -37,6 +37,12 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.zephyr_bbb.database.model.Campsite
 import com.example.zephyr_bbb.database.model.Lottery
+import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.Marker
+import com.google.maps.android.compose.rememberCameraPositionState
+import com.google.maps.android.compose.rememberUpdatedMarkerState
 
 // Entrant campsite details screen (01.01.05) with the open lotteries of the campsite and the
 // buttons to join each one and leave its waiting list (01.01.06, 01.02.01, 01.02.02).
@@ -118,7 +124,6 @@ fun CampsiteDetailsContent(
     // The lottery the user is being asked to confirm joining or leaving, if any
     var joinTarget by remember { mutableStateOf<Lottery?>(null) }
     var leaveTarget by remember { mutableStateOf<Lottery?>(null) }
-
     joinTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { joinTarget = null },
@@ -241,6 +246,31 @@ fun CampsiteDetailsContent(
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                campsite.coordinates?.let { coordinates ->
+                    val campsitePosition = LatLng(
+                        coordinates.latitude,
+                        coordinates.longitude
+                    )
+                    val cameraPositionState = rememberCameraPositionState {
+                        position = CameraPosition.fromLatLngZoom(
+                            campsitePosition, 12f
+                        )
+                    }
+                    GoogleMap(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(250.dp),
+                        cameraPositionState = cameraPositionState
+                    ) {
+                        Marker(
+                            state = rememberUpdatedMarkerState(
+                                position = campsitePosition
+                            ),
+                            title = campsite.name,
+                            snippet = campsite.locationName
+                        )
+                    }
+                }
                 Text(
                     text = "Max ${campsite.maxOccupancy} guests · ${campsite.ratingSummary()}",
                     style = MaterialTheme.typography.bodyLarge
