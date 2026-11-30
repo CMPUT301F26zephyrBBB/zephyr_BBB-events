@@ -8,6 +8,8 @@ import com.example.zephyr_bbb.database.model.ImageRecord
 import com.example.zephyr_bbb.database.model.Lottery
 import com.example.zephyr_bbb.database.model.OwnerMessage
 import com.example.zephyr_bbb.database.model.User
+import com.example.zephyr_bbb.database.model.withoutCampsite
+import com.example.zephyr_bbb.database.model.withoutCoOwner
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.QuerySnapshot
@@ -126,6 +128,7 @@ class AdminRepository {
      * Removes a campsite listing and removes it from lotteries.
      * A lottery with no remaining campsites is cancelled.
      * Existing reservations and historical subcollections remain.
+     * Also removes the campsite from the lottery's campsitesByOwner.
      */
     fun removeCampsite(
         campsiteId: String,
@@ -148,14 +151,15 @@ class AdminRepository {
                         val lottery =
                             document.toObject(Lottery::class.java)!!
 
-                        val remaining = lottery.campsiteIds.filter {
-                            it != campsiteId
-                        }
+                        // Keeps campsitesByOwner in step with campsiteIds
+                        val updated = lottery.withoutCampsite(campsiteId)
+                        val remaining = updated.campsiteIds
 
                         batch.update(
                             document.reference,
                             mapOf(
                                 "campsiteIds" to remaining,
+                                "campsitesByOwner" to updated.campsitesByOwner,
                                 "status" to if (remaining.isEmpty()) {
                                     "cancelled"
                                 } else {
@@ -177,6 +181,8 @@ class AdminRepository {
     /**
      * Removes personal information and marks a profile removed.
      * Also removes owned campsite listings and cancels owned lotteries.
+     * Takes the owner and their campsites out of shared lotteries they
+     * co-host. A shared lottery left with no campsites is cancelled.
      *
      * Reservations, lottery entries and logs remain as history.
      */
@@ -194,8 +200,13 @@ class AdminRepository {
                 .whereEqualTo("ownerId", userId)
                 .get()
 
+            // Shared lotteries this owner added campsites to
+            val coOwnedLotteryTask = db.collection(Collections.LOTTERIES)
+                .whereArrayContains("coOwnerIds", userId)
+                .get()
+
             Tasks.whenAllSuccess<QuerySnapshot>(
-                listOf(campsiteTask, lotteryTask)
+                listOf(campsiteTask, lotteryTask, coOwnedLotteryTask)
             )
                 .addOnSuccessListener { results ->
                     val batch = db.batch()
@@ -224,6 +235,30 @@ class AdminRepository {
                             it.reference,
                             mapOf(
                                 "status" to "cancelled",
+                                "updatedAt" to now
+                            )
+                        )
+                    }
+
+                    // Their campsites are deleted above, so take them
+                    // out of the shared lotteries they co-host as well.
+                    results[2].documents.forEach { document ->
+                        val lottery = document.toObject(Lottery::class.java)
+                            ?: return@forEach
+
+                        val left = lottery.withoutCoOwner(userId)
+
+                        batch.update(
+                            document.reference,
+                            mapOf(
+                                "campsiteIds" to left.campsiteIds,
+                                "coOwnerIds" to left.coOwnerIds,
+                                "campsitesByOwner" to left.campsitesByOwner,
+                                "status" to if (left.campsiteIds.isEmpty()) {
+                                    "cancelled"
+                                } else {
+                                    lottery.status
+                                },
                                 "updatedAt" to now
                             )
                         )

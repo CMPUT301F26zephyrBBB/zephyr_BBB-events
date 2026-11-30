@@ -20,6 +20,7 @@ import java.util.TimeZone
  * @property bookingEnd Last day of booking, YYYY-MM-DD
  * @property winnerCount Number of winners to draw
  * @property waitlistCapacity Maximum waitlist size, blank for unlimited
+ * @property sharedWithOwners True to let other campsite owners add their campsites to this lottery
  **/
 data class LotteryFormFields(
     val title: String = "",
@@ -31,7 +32,8 @@ data class LotteryFormFields(
     val stayStart: String = "",
     val stayEnd: String = "",
     val winnerCount: String = "1",
-    val waitlistCapacity: String = ""
+    val waitlistCapacity: String = "",
+    val sharedWithOwners: Boolean = false
 )
 
 /**

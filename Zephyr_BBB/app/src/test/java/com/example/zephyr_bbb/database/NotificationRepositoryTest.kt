@@ -2,6 +2,7 @@ package com.example.zephyr_bbb.database
 
 import com.example.zephyr_bbb.database.data.FirebaseProvider
 import com.example.zephyr_bbb.database.model.AppNotification
+import com.example.zephyr_bbb.database.model.Lottery
 import com.example.zephyr_bbb.database.model.User
 import com.example.zephyr_bbb.database.repository.NotificationRepository
 import com.google.android.gms.tasks.OnSuccessListener
@@ -96,7 +97,8 @@ class NotificationRepositoryTest {
 
     private fun mockWaitlist(
         users: List<User>,
-        ownerId: String = "test_owner"
+        ownerId: String = "test_owner",
+        coOwnerIds: List<String> = emptyList()
     ) {
         val snapshot = mockk<QuerySnapshot>(relaxed = true)
         val task = mockk<Task<QuerySnapshot>>(relaxed = true)
@@ -135,16 +137,30 @@ class NotificationRepositoryTest {
         }
 
         every {
-            transaction.get(lotteryRef).getString("ownerId")
-        } returns ownerId
+            transaction.get(lotteryRef).toObject(Lottery::class.java)
+        } returns Lottery(
+            id = "test_lottery",
+            ownerId = ownerId,
+            coOwnerIds = coOwnerIds
+        )
 
+        // Runs the transaction and passes its result to the success listener
         every {
-            db.runTransaction<Boolean>(any())
+            db.runTransaction<Any>(any())
         } answers {
-            firstArg<Transaction.Function<Boolean>>()
+            val result = firstArg<Transaction.Function<Any>>()
                 .apply(transaction)
 
-            mockk<Task<Boolean>>(relaxed = true)
+            val resultTask = mockk<Task<Any>>(relaxed = true)
+
+            every {
+                resultTask.addOnSuccessListener(any())
+            } answers {
+                firstArg<OnSuccessListener<Any>>().onSuccess(result)
+                resultTask
+            }
+
+            resultTask
         }
     }
 
@@ -316,7 +332,7 @@ class NotificationRepositoryTest {
         }
 
         assertEquals(
-            "Only the owner can notify this waitlist.",
+            "Only the lottery's owners can notify this waitlist.",
             error.message
         )
 
@@ -325,6 +341,95 @@ class NotificationRepositoryTest {
                 any<DocumentReference>(),
                 any<AppNotification>()
             )
+        }
+    }
+
+    /** Owners who added campsites to a shared lottery can notify its waitlist */
+    @Test
+    fun testCoOwnerCanNotifyWaitlist() {
+        mockWaitlist(
+            users = listOf(
+                User(
+                    id = "entrant_1",
+                    status = "active",
+                    notificationsEnabled = true
+                )
+            ),
+            ownerId = "different_owner",
+            coOwnerIds = listOf("test_owner")
+        )
+
+        repository.sendWaitlistNotification(
+            "test_lottery",
+            "Update",
+            "Message from a co-owner",
+            {},
+            { throw it }
+        )
+
+        verify(exactly = 1) {
+            transaction.set(
+                notificationRef,
+                match<AppNotification> {
+                    it.senderId == "test_owner" &&
+                            it.recipientId == "entrant_1"
+                }
+            )
+        }
+    }
+
+    /** The number of entrants notified is passed back, and the text is trimmed */
+    @Test
+    fun testSendReturnsRecipientCountAndTrimsText() {
+        mockWaitlist(
+            listOf(
+                User(id = "entrant_1", status = "active", notificationsEnabled = true),
+                User(id = "entrant_2", status = "active", notificationsEnabled = true),
+                User(id = "entrant_3", status = "active", notificationsEnabled = false)
+            )
+        )
+
+        var notified: Int? = null
+
+        repository.sendWaitlistNotification(
+            "test_lottery",
+            "  Gate code ",
+            " The gate code is 1234. ",
+            { notified = it },
+            { throw it }
+        )
+
+        assertEquals(2, notified)
+
+        verify(exactly = 2) {
+            transaction.set(
+                notificationRef,
+                match<AppNotification> {
+                    it.title == "Gate code" &&
+                            it.body == "The gate code is 1234."
+                }
+            )
+        }
+    }
+
+    /** A blank title or message is rejected before anything is read or written */
+    @Test
+    fun testBlankNotificationRejected() {
+        var error: Exception? = null
+
+        repository.sendWaitlistNotification(
+            "test_lottery",
+            "   ",
+            "Message",
+            { fail("A blank title should be rejected.") },
+            { error = it }
+        )
+
+        assertTrue(error is IllegalArgumentException)
+        assertEquals("Enter a title and a message.", error?.message)
+
+        verify(exactly = 0) {
+            entriesRef.get()
         }
     }
 }

@@ -4,6 +4,7 @@ import com.example.zephyr_bbb.database.data.Collections
 import com.example.zephyr_bbb.database.data.FirebaseProvider
 import com.example.zephyr_bbb.database.model.Campsite
 import com.google.android.gms.tasks.Tasks
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
@@ -117,6 +118,49 @@ class CampsiteRepository {
             onSuccess = onSuccess,
             onFailure = onFailure
         )
+    }
+
+    /**
+     * Reads several campsites by ID, such as every campsite in a shared lottery,
+     * including campsites that belong to other owners.
+     * Missing campsites are left out. Results are sorted by name.
+     *
+     * @param campsiteIds The campsite IDs to read; an empty list returns an empty list
+     * @param onSuccess is invoked with the campsites that were found
+     * @param onFailure is invoked with the error if they could not be read
+     */
+    fun getCampsitesByIds(
+        campsiteIds: List<String>,
+        onSuccess: (List<Campsite>) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        val ids = campsiteIds.filter { it.isNotBlank() }.distinct()
+
+        if (ids.isEmpty()) {
+            onSuccess(emptyList())
+            return
+        }
+
+        val reads = ids.map { campsitesRef.document(it).get() }
+
+        Tasks.whenAllSuccess<DocumentSnapshot>(reads)
+            .addOnSuccessListener { snapshots ->
+                val campsites = try {
+                    snapshots.mapNotNull { it.toObject(Campsite::class.java) }
+                } catch (error: Exception) {
+                    onFailure(error)
+                    return@addOnSuccessListener
+                }
+
+                onSuccess(
+                    campsites.sortedBy {
+                        it.name.lowercase(Locale.ROOT)
+                    }
+                )
+            }
+            .addOnFailureListener { error ->
+                onFailure(error)
+            }
     }
 
     /**
