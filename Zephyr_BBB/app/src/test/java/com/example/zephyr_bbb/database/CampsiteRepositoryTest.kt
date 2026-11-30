@@ -5,6 +5,7 @@ import com.example.zephyr_bbb.database.model.Campsite
 import com.example.zephyr_bbb.database.repository.CampsiteRepository
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.OnSuccessListener
+import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.*
@@ -50,6 +51,7 @@ class CampsiteRepositoryTest {
     @After
     fun cleanup() {
         unmockkObject(FirebaseProvider)
+        unmockkStatic(Tasks::class)
     }
 
     private fun validCampsite() = Campsite(
@@ -233,5 +235,56 @@ class CampsiteRepositoryTest {
             listOf("Large Camp"),
             results?.map { it.name }
         )
+    }
+
+    /** Several campsites can be read by ID; missing ones are skipped and the rest sorted by name */
+    @Test
+    fun testGetCampsitesByIdsSkipsMissing() {
+        mockkStatic(Tasks::class)
+
+        val found1 = mockk<DocumentSnapshot>(relaxed = true)
+        val missing = mockk<DocumentSnapshot>(relaxed = true)
+        val found2 = mockk<DocumentSnapshot>(relaxed = true)
+
+        every { found1.toObject(Campsite::class.java) } returns Campsite(id = "c1", name = "Willow Bend")
+        every { missing.toObject(Campsite::class.java) } returns null
+        every { found2.toObject(Campsite::class.java) } returns Campsite(id = "c3", name = "Aspen Grove")
+
+        val task = mockk<Task<List<DocumentSnapshot>>>(relaxed = true)
+
+        every { task.addOnSuccessListener(any()) } answers {
+            firstArg<OnSuccessListener<List<DocumentSnapshot>>>()
+                .onSuccess(listOf(found1, missing, found2))
+            task
+        }
+
+        every {
+            Tasks.whenAllSuccess<DocumentSnapshot>(any<Collection<Task<*>>>())
+        } returns task
+
+        var results: List<Campsite>? = null
+
+        repository.getCampsitesByIds(
+            listOf("c1", "c2", "c3", "c1"),
+            { results = it },
+            { throw it }
+        )
+
+        assertEquals(listOf("Aspen Grove", "Willow Bend"), results?.map { it.name })
+
+        // Each ID is read once
+        verify(exactly = 1) { campsitesRef.document("c1") }
+    }
+
+    /** Reading no campsites returns an empty list without reading anything */
+    @Test
+    fun testGetCampsitesByIdsEmpty() {
+        var results: List<Campsite>? = null
+
+        repository.getCampsitesByIds(emptyList(), { results = it }, { throw it })
+
+        assertEquals(emptyList<Campsite>(), results)
+
+        verify(exactly = 0) { campsitesRef.document(any()) }
     }
 }

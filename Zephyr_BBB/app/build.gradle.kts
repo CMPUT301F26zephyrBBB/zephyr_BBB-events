@@ -35,6 +35,17 @@ android {
     buildFeatures {
         compose = true
     }
+    testOptions {
+        unitTests.all {
+            // MockK loads its agent while the tests run; this allows it without a JVM warning
+            it.jvmArgs("-XX:+EnableDynamicAgentLoading")
+            // Hides MockK's harmless "Failed to transform class java/lang/Object" warning
+            it.systemProperty(
+                "java.util.logging.config.file",
+                file("src/test/resources/mockk-logging.properties").absolutePath
+            )
+        }
+    }
 }
 
 dependencies {

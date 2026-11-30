@@ -5,6 +5,7 @@ import com.example.zephyr_bbb.database.model.*
 import com.example.zephyr_bbb.database.repository.AdminRepository
 import com.google.android.gms.tasks.OnSuccessListener
 import com.google.android.gms.tasks.Task
+import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.*
 import io.mockk.*
 import org.junit.After
@@ -66,6 +67,7 @@ class AdminRepositoryTest {
     @After
     fun cleanup() {
         unmockkObject(FirebaseProvider)
+        unmockkStatic(Tasks::class)
     }
 
     private fun <T> successfulTask(result: T): Task<T> {
@@ -213,6 +215,111 @@ class AdminRepositoryTest {
 
         verify(exactly = 1) {
             batch.commit()
+        }
+    }
+
+    /** Removing a campsite from a shared lottery keeps the other owners' campsites */
+    @Test
+    fun testRemoveCampsiteFromSharedLottery() {
+        val lotteriesRef = mockk<CollectionReference>()
+        val lotteryQuery = mockk<Query>()
+        val lotteryRef = mockk<DocumentReference>()
+        val lotteryDocument = mockk<DocumentSnapshot>()
+        val snapshot = mockk<QuerySnapshot>()
+        val batch = mockk<WriteBatch>(relaxed = true)
+
+        every { db.collection("lotteries") } returns lotteriesRef
+
+        every {
+            lotteriesRef.whereArrayContains("campsiteIds", "test_campsite")
+        } returns lotteryQuery
+
+        every { lotteryQuery.get() } returns successfulTask(snapshot)
+        every { snapshot.documents } returns listOf(lotteryDocument)
+        every { lotteryDocument.reference } returns lotteryRef
+
+        every {
+            lotteryDocument.toObject(Lottery::class.java)
+        } returns Lottery(
+            ownerId = "owner_a",
+            campsiteIds = listOf("a1", "test_campsite"),
+            coOwnerIds = listOf("owner_b"),
+            campsitesByOwner = mapOf(
+                "owner_a" to listOf("a1"),
+                "owner_b" to listOf("test_campsite")
+            ),
+            status = "open"
+        )
+
+        every { db.batch() } returns batch
+        every { batch.commit() } returns successfulTask<Void?>(null)
+
+        repository.removeCampsite("test_campsite", {}, { throw it })
+
+        verify(exactly = 1) {
+            batch.update(
+                lotteryRef,
+                match<Map<String, Any?>> {
+                    it["campsiteIds"] == listOf("a1") &&
+                            it["campsitesByOwner"] == mapOf(
+                        "owner_a" to listOf("a1"),
+                        "owner_b" to emptyList<String>()
+                    ) &&
+                            it["status"] == "open"
+                }
+            )
+        }
+    }
+
+    /** Removing an owner takes them and their campsites out of shared lotteries they co-host */
+    @Test
+    fun testRemoveProfileLeavesSharedLotteries() {
+        mockkStatic(Tasks::class)
+
+        val campsites = mockk<QuerySnapshot>(relaxed = true)
+        val ownedLotteries = mockk<QuerySnapshot>(relaxed = true)
+        val coOwnedLotteries = mockk<QuerySnapshot>(relaxed = true)
+        val coOwnedDocument = mockk<DocumentSnapshot>(relaxed = true)
+        val coOwnedRef = mockk<DocumentReference>(relaxed = true)
+        val batch = mockk<WriteBatch>(relaxed = true)
+
+        every { campsites.documents } returns emptyList()
+        every { ownedLotteries.documents } returns emptyList()
+        every { coOwnedLotteries.documents } returns listOf(coOwnedDocument)
+        every { coOwnedDocument.reference } returns coOwnedRef
+
+        every {
+            coOwnedDocument.toObject(Lottery::class.java)
+        } returns Lottery(
+            ownerId = "owner_a",
+            campsiteIds = listOf("a1", "b1"),
+            coOwnerIds = listOf("owner_b"),
+            campsitesByOwner = mapOf(
+                "owner_a" to listOf("a1"),
+                "owner_b" to listOf("b1")
+            ),
+            status = "open"
+        )
+
+        every {
+            Tasks.whenAllSuccess<QuerySnapshot>(any<Collection<Task<*>>>())
+        } returns successfulTask(listOf(campsites, ownedLotteries, coOwnedLotteries))
+
+        every { db.batch() } returns batch
+        every { batch.commit() } returns successfulTask<Void?>(null)
+
+        repository.removeProfile("owner_b", {}, { throw it })
+
+        verify(exactly = 1) {
+            batch.update(
+                coOwnedRef,
+                match<Map<String, Any?>> {
+                    it["campsiteIds"] == listOf("a1") &&
+                            it["coOwnerIds"] == emptyList<String>() &&
+                            it["campsitesByOwner"] == mapOf("owner_a" to listOf("a1")) &&
+                            it["status"] == "open"
+                }
+            )
         }
     }
 
