@@ -1,6 +1,5 @@
 package com.example.zephyr_bbb.owner
 
-
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
@@ -38,8 +37,10 @@ import com.example.zephyr_bbb.database.repository.CampsiteRepository
 import com.example.zephyr_bbb.database.repository.ImageRepository
 import com.example.zephyr_bbb.database.repository.UserRepository
 import kotlin.contracts.contract
-
-
+import com.google.firebase.firestore.GeoPoint
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 /**
  * A composable function that creates the screen that users see once they click the add button on the
  * OwnerMyCampsites screen
@@ -53,6 +54,10 @@ import kotlin.contracts.contract
 fun OwnerAddCampsiteScreen(
     onBackClick: () -> Unit
 ){
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var isCreating by remember { mutableStateOf(false) }
+
     var errorMessage by remember {
         mutableStateOf<String?>("")
     }
@@ -72,6 +77,9 @@ fun OwnerAddCampsiteScreen(
         mutableStateOf("")
     }
     var campsiteLocation by remember {
+        mutableStateOf("")
+    }
+    var campsiteCoordinates by remember {
         mutableStateOf("")
     }
     var maxOccupancy by remember {
@@ -167,6 +175,14 @@ fun OwnerAddCampsiteScreen(
             label = {Text("Enter Campsite Location")},
             modifier = Modifier.fillMaxWidth()
         )
+        OutlinedTextField(
+            value = campsiteCoordinates,
+            onValueChange = { campsiteCoordinates = it },
+            label = { Text("Map Coordinates (Optional)") },
+            placeholder = { Text("51.1784, -115.5708") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
         // A input field for the user to enter the description
         OutlinedTextField(
             value = campsiteDescription,
@@ -242,9 +258,43 @@ fun OwnerAddCampsiteScreen(
             label = { Text("Enter Tags (comma-separated, Ex wifi, tent)") },
             modifier = Modifier.fillMaxWidth()
         )
+        if (!errorMessage.isNullOrBlank()) {
+            Text(
+                text = errorMessage.orEmpty(),
+                color = androidx.compose.material3.MaterialTheme.colorScheme.error
+            )
+        }
         // Create button that is used once everything is inputted
         Button(
+            enabled = !isCreating,
             onClick = {
+                coroutineScope.launch {
+                    isCreating = true
+                    errorMessage = null
+                    val coordinates = if (campsiteCoordinates.isNotBlank()) {
+                        val parts = campsiteCoordinates.split(",")
+                        val latitude = parts.getOrNull(0)?.trim()?.toDoubleOrNull()
+                        val longitude = parts.getOrNull(1)?.trim()?.toDoubleOrNull()
+
+                        if (parts.size != 2 ||
+                            latitude == null || latitude !in -90.0..90.0 ||
+                            longitude == null || longitude !in -180.0..180.0
+                        ) {
+                            errorMessage = "Enter valid latitude and longitude."
+                            isCreating = false
+                            return@launch
+                        }
+
+                        GeoPoint(latitude, longitude)
+                    } else {
+                        geocodeLocation(context, campsiteLocation)
+                    }
+
+                    if (coordinates == null) {
+                        errorMessage = "Location not found. Enter coordinates manually."
+                        isCreating = false
+                        return@launch
+                    }
                 val campsiteInfo = Campsite(
                     name = campsiteName,
                     locationName = campsiteLocation,
@@ -260,7 +310,7 @@ fun OwnerAddCampsiteScreen(
                         .split(",")
                         .map{it.trim()}
                         .filter{it.isNotEmpty()},
-                    coordinates = null,
+                    coordinates =coordinates,
                     id = "",
                     ownerId = campsiteOwnerId,
                     ratingSum = 0L,
@@ -279,23 +329,28 @@ fun OwnerAddCampsiteScreen(
                                 targetType = "campsite",
                                 targetId = campsiteId,
                                 onSuccess = {imageId ->
+                                    isCreating = false
                                     onBackClick()
                                 },
                                 onFailure = {
+                                    isCreating = false
                                     errorMessage = "Campsite Created but image failed to upload"
                                 }
                             )
                         } else {
+                            isCreating = false
                             onBackClick()
                         }
                     },
                     onFailure = {
+                        isCreating = false
                         errorMessage = "Failed to create campsite"
                     }
                 )
             }
+            }
         ){
-            Text("Create Campsite")
+            Text(if (isCreating) "Creating Campsite..." else "Create Campsite")
         }
     }
 }
